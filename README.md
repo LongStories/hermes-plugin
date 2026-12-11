@@ -27,6 +27,7 @@ You need a LongStories account. Creating new videos requires a paid plan, and al
 - **No local code.** This package is configuration and a skill file only. Nothing executes locally on your machine.
 - **Hosted server.** Tool calls go to `https://longstories.ai/api/mcp` under your account, and the tool list is loaded from the server when Hermes connects. Hermes stores and refreshes your OAuth tokens.
 - **Data sent to your model.** Tool results (scripts, project data, and media links) are added to your chat context, which is sent to whatever model provider you use with Hermes.
+- **Local files.** To use a picture or audio file from your computer, the agent uploads it to LongStories with a one-time `curl` command. It only does this for a file you ask it to use.
 - **Account access.** Tools can spend plan credits, publish to connected social accounts, delete videos, and change, pause, or cancel your plan. If you have a saved card on file, tools can also buy plans or credits (capped at $500 USD per 30 days).
 
 ## Spending limits and approvals
