@@ -1,0 +1,21 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "longstories",
+  "version": "1.0.0",
+  "description": "Create and edit AI videos up to 15 minutes long in LongStories. Turn ideas, scripts, or songs into videos, continue series with consistent characters, edit shots, and export.",
+  "author": {
+    "name": "LongStories, Inc",
+    "email": "support@longstories.ai",
+    "url": "https://longstories.ai"
+  },
+  "homepage": "https://longstories.ai",
+  "repository": "https://github.com/LongStories/hermes-plugin",
+  "keywords": ["video", "long videos", "series", "consistent characters", "editing", "storytelling"],
+  "extensions": {
+    "com.nousresearch.hermes": {
+      "servers": {
+        "longstories": { "trust": "untrusted" }
+      }
+    }
+  }
+}
