@@ -16,7 +16,7 @@ Use the tools of the connected LongStories account. Follow the user's scope and 
 ## Choose the right creation flow
 
 - **Complete video (a Video Story or a Music Video, from an idea, a full script, or an uploaded narration or song):**
-  1. Call `read_creation_options` for universes, visual styles, tiers, products, and defaults.
+  1. Call `read_creation_options` with separate `selection` reads: `{ kind: "universes" }` if you need a slug, `{ kind: "settings", universeSlug }` for presets, `allowsLibraryStyles`, and `autoStyle`, and `{ kind: "styles", source: "universe", universeSlug }` (or `source: "library"` when `allowsLibraryStyles` is true) for visual styles. Pass the chosen style's `id` as `visualStyleId`, or pass `preferAiStyle: true` only when `settings.autoStyle` is `true`. If a requested look is not listed, ask before substituting another style.
   2. Prepare the input:
      - Full script: read `read_script_format`, then check it with `validate_script` before quoting.
      - Uploaded narration or song: use `audioId` from `upload_audio` or `list_media_library` (`kind: "audio"`, must have `creationReady: true`).
@@ -79,7 +79,7 @@ A refusal returns `status: "rejected"` with a `code` and `message`, and changes 
 | `generate_video` | `operationKey` | Call `generate_video` again with the exact same `operationKey` and input. Never pass `operationKey` to `read_operation`. |
 | `edit_shot_image`, `regenerate_shot_image`, `regenerate_shot_video` | `requestId` | Call `read_media_request` with the same `requestId` and complete original input. |
 | `generate_shot` | `idempotencyKey` | Call `read_shot_generation` with the exact original input (use `read_shot` to recover the draft key in a new chat). |
-| `start_export` | `attemptId` | Call `observe_export` with `attemptId`, then `read_export`. |
+| `start_export` | `attemptId` | Call `observe_export` with `attemptId`. For `detached_export` (4K), deliver `work.output.url` from `observe_export` when `work.state === "succeeded"`; for `project_video` (standard/2K), check `read_export`. |
 | `post_video`, `create_universe`, `send_youtube_feedback` | `requestId` | Call the same tool again with the exact same `requestId` and input (or check `list_posts` / `list_universes`). Never pass these to `read_operation`. |
 | `buy_credit_pack_now`, `upgrade_plan_now`, `turn_on_automatic_top_ups` | `requestId` | Do not pass `requestId` to `read_operation` and do not retry with a new ID. Check `read_account` and `read_plan_changes` first (wait a few minutes if a payment is settling). |
 | Other UUID-keyed tools (`edit_shot_panels`, `edit_shot_video`, `plan_and_film_shot_again`, voice lines, voice changes, `upscale_video`, coverage, `use_newer_element_version`, `create_card`, `prepare_next_episode`, songs, visual styles, universe/element pictures, Ideas board, uploads) | `requestId` / `idempotencyKey` | Call `read_operation` with that UUID (and `read_narrator_voice_change` or `inspect_and_resume_character_voices` for voice changes). |
@@ -117,5 +117,7 @@ A local path is never a `file`. If none of the three is possible, ask the user f
 ## Upscale and export the final video
 
 - **Upscaling (paid, requires upscaling plan):** quote with `quote_upscale` and start with `upscale_video`. Story Card videos use a `shot` target. The final charge is at most the quoted credits. Do not describe a standard export as an upscale.
-- **Exporting:** check `read_export` first. If `saved.state` is `current` and matches the requested quality and preset, reuse it. Otherwise check readiness and `presetCredits` with `inspect_export`, start with `start_export` (standard export is free; 2K and 4K exports cost credits — tell the user the price from `presetCredits` and pass `quotedCredits` — and require approval over spending limits), track with `observe_export`, and confirm `saved.state === "current"` with `read_export`.
-- **Delivering:** give both the saved video link and `editorUrl`. If `saved.state` is `behind`, `unknown`, or `missing`, state that clearly before the link. An accepted tool call or `completed` project status is not proof of a finished, up-to-date video.
+- **Exporting:** for standard or 2K exports, check `read_export` first and reuse `saved.output.url` if `saved.state === "current"` matches the requested quality and preset. Otherwise check readiness and `presetCredits` with `inspect_export`, start with `start_export` (standard export is free; 2K and 4K exports cost credits — tell the user the price from `presetCredits` and pass `quotedCredits` — and require approval over spending limits), and track the original `attemptId` with `observe_export`.
+- **Delivering:**
+  - **4K (`observe_export.outputKind === "detached_export"`):** 4K presets produce a separate file and never replace `read_export.saved`. Wait for `observe_export` to return `work.state === "succeeded"` and deliver `work.output.url` (the entire signed URL) together with `editorUrl`. Do not read `read_export` for the 4K file or start a second attempt because `saved` is unchanged.
+  - **Standard or 2K (`observe_export.outputKind === "project_video"`):** confirm `saved.state === "current"`, quality, and preset with `read_export`, then give both `saved.output.url` and `editorUrl`. If `saved.state` is `behind`, `unknown`, or `missing`, state that clearly before the link. An accepted tool call or `completed` project status is not proof of a finished, up-to-date video.
