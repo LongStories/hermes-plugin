@@ -21,7 +21,7 @@ Use the tools of the connected LongStories account. Follow the user's scope and 
      - Full script: read `read_script_format`, then check it with `validate_script` before quoting.
      - Uploaded narration or song: use `audioId` from `upload_audio` or `list_media_library` (`kind: "audio"`, must have `creationReady: true`).
   3. Quote with `quote_video_creation` using a fresh `operationKey`. Tell the user the duration, style, and credit cost.
-  4. Start with `generate_video` using that exact same `operationKey` and input, then track progress with `observe_video_creation`.
+  4. Start with `generate_video` using that exact same `operationKey`, input, `quoteRevision` (`revision` from the quote), and `quotedCredits` (`credits` from the quote, or `series.totalPlannedCredits` when starting all planned episodes of a draft series), then track progress with `observe_video_creation`.
   5. If the user asks to stop a video that they just started, call `undo_video_creation` with its `projectId`. It is free and gives all its credits back, but only in the first 2 minutes after the start; after that it is refused and the video can no longer be stopped. Never undo a video that the user did not ask to stop.
   6. Do not build a finished video by creating Cards and Shots one by one.
   7. If the user asked for a custom project title, save it with `update_project_settings` after Create completes, then read it back.
@@ -91,7 +91,7 @@ A refusal returns `status: "rejected"` with a `code` and `message`, and changes 
 - Keep these four states separate:
   - `project.status` describes the project overall (a `completed` project can still have running edits and an older export).
   - `creation.runId` is the full-video Create run: check with `observe_video_creation`.
-  - `runs` are individual editor runs: check with `observe_run`.
+  - `runs` are individual editor runs (UUID `runId`): check with `observe_run` (use `observe_video_creation` for full-video creation runs and `read_operation` for upscales).
   - `export.saved.state` (`current`, `behind`, `missing`, `unknown`) says whether the saved video includes current edits: only `current` confirms it.
 - Generation continues in LongStories after your turn ends. Report the latest observed state, do not promise push notifications, and do not poll status tools in a tight loop.
 - **Visual review across apps:** use `open_editor` in hosts that support the embedded Video editor (such as ChatGPT). In terminal or IDE hosts without an embedded view, use `inspect_project`, list relevant Card numbers, titles, and work states from the structured result, and give the user `editorUrl` to open in their browser.
@@ -109,7 +109,7 @@ This part of the guide is in the file `references/edit-an-existing-video.md` of 
 Tools that take a file (`upload_audio`, `upload_music_track`, `upload_shot_image`, `upload_shot_reference_picture`, `create_characters_from_image`, `create_saved_element`, `upload_visual_style_picture`, `upload_universe_picture`, `upload_universe_template_file`, `add_idea_from_picture`, `set_profile_picture`) get it in one of three ways:
 
 - **An attachment of your app:** pass the app's `file` object as it is.
-- **A public link that the user gave:** `file: { download_url: <the link>, file_id: <any text> }`. The link must be a direct public HTTPS address of the file (HTTP 200, no redirects).
+- **A public link that the user gave:** pass `url` (not `file`). The link must be a direct public HTTPS address of the file (HTTP 200, no redirects).
 - **A file on the user's computer, when you can run a command there** (a terminal or an IDE app): read the exact size of the file in bytes, call `start_file_upload` with the kind, the file name and the size, run the `curl` command of its reply with the path of the file, then call the tool with `uploadId` in place of `file`.
 
 A local path is never a `file`. If none of the three is possible, ask the user for a public link, or to upload the file on https://longstories.ai; then list it with `list_media_library` (`kind: "image"` or `kind: "audio"`) and use the returned asset ID (`import_shot_image`, `referenceImageAssetIds`, or `audioId`).
@@ -117,5 +117,5 @@ A local path is never a `file`. If none of the three is possible, ask the user f
 ## Upscale and export the final video
 
 - **Upscaling (paid, requires upscaling plan):** quote with `quote_upscale` and start with `upscale_video`. Story Card videos use a `shot` target. The final charge is at most the quoted credits. Do not describe a standard export as an upscale.
-- **Exporting:** check `read_export` first. If `saved.state` is `current` and matches the requested quality and preset, reuse it. Otherwise check readiness with `inspect_export`, start with `start_export` (standard export is free; 2K and 4K exports cost credits and require approval), track with `observe_export`, and confirm `saved.state === "current"` with `read_export`.
+- **Exporting:** check `read_export` first. If `saved.state` is `current` and matches the requested quality and preset, reuse it. Otherwise check readiness and `presetCredits` with `inspect_export`, start with `start_export` (standard export is free; 2K and 4K exports cost credits — tell the user the price from `presetCredits` and pass `quotedCredits` — and require approval over spending limits), track with `observe_export`, and confirm `saved.state === "current"` with `read_export`.
 - **Delivering:** give both the saved video link and `editorUrl`. If `saved.state` is `behind`, `unknown`, or `missing`, state that clearly before the link. An accepted tool call or `completed` project status is not proof of a finished, up-to-date video.
