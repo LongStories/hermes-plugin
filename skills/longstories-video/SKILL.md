@@ -16,9 +16,9 @@ Use the tools of the connected LongStories account. Follow the user's scope and 
 ## Choose the right creation flow
 
 - **Complete video (a Video Story or a Music Video, from an idea, a full script, or an uploaded narration or song):**
-  1. Call `read_creation_options` with separate `selection` reads: `{ kind: "universes" }` if you need a slug, `{ kind: "settings", universeSlug }` for presets, `allowsLibraryStyles`, and `autoStyle`, and `{ kind: "styles", source: "universe", universeSlug }` (or `source: "library"` when `allowsLibraryStyles` is true) for visual styles. Pass the chosen style's `id` as `visualStyleId`, or pass `preferAiStyle: true` only when `settings.autoStyle` is `true`. If a requested look is not listed, ask before substituting another style.
+  1. Call `read_creation_options` with separate `selection` reads: `{ kind: "universes" }` if you need a slug, `{ kind: "settings", universeSlug }` for presets, `allowsLibraryStyles`, `autoStyle`, and `allowScriptInput`, and `{ kind: "styles", source: "universe", universeSlug }` (or `source: "library"` when `allowsLibraryStyles` is true) for visual styles. Pass the chosen style's `id` as `visualStyleId`, or pass `preferAiStyle: true` only when `settings.autoStyle` is `true`. If a requested look is not listed, ask before substituting another style.
   2. Prepare the input:
-     - Full script: read `read_script_format`, then check it with `validate_script` before quoting.
+     - Full script: check `settings.allowScriptInput` first, read `read_script_format`, then check it with `validate_script` before quoting (scripts must also meet `minimumScriptSeconds`).
      - Uploaded narration or song: use `audioId` from `upload_audio` or `list_media_library` (`kind: "audio"`, must have `creationReady: true`).
   3. Quote with `quote_video_creation` using a fresh `operationKey`. Tell the user the duration, style, and credit cost.
   4. Start with `generate_video` using that exact same `operationKey`, input, `quoteRevision` (`revision` from the quote), and `quotedCredits` (`credits` from the quote, or `series.totalPlannedCredits` when starting all planned episodes of a draft series), then track progress with `observe_video_creation`.
@@ -47,8 +47,8 @@ Follow the tool's reply:
 - **`approval_required` with `approvalId`:** the reply gives the exact `summary`, `credits`, and `reason` (`over_action_limit`, `over_day_limit`, `no_limit`, or `always` for permanent deletes, public posts, series starts/resumes, plan changes, and saved-card charges).
   - If `reason` is `always`: always show the exact `summary` (what changes, any cost, schedule, or agreement) and ask for a yes or no — even if the user already asked for the action before seeing this question.
   - For spending-limit reasons (`over_action_limit`, `over_day_limit`, `no_limit`): if the user has not yet confirmed this exact action at this exact credit cost in this conversation, tell them the summary, cost, and reason, and ask for a yes or no; if they already said yes to this exact action at this exact credit cost in this conversation, record it with `confirm_operation`.
-  - Never answer for the user. If the user says no, record `userSaid: "no"` with `confirm_operation` and stop.
-  - After a yes, call the same tool again with the exact same input (and request ID, if it takes one).
+  - Never answer for the user. Record the user's actual answer with `confirm_operation({ approvalId, userSaid })` (`"yes"` or `"no"`). If the user says no, stop.
+  - After `confirm_operation` returns `approved`, call the same tool again with the exact same input (and request ID, if it takes one).
   - Users can change app spending limits at https://longstories.ai/oauth/longstories-agent/connections.
 - **Work starts with no question:** the spend is inside the user's spending limits for this app.
 
@@ -60,7 +60,7 @@ When the user wants more credits or a plan, read `read_purchase_options` and tel
 
 ## Refusals and failures
 
-A refusal returns `status: "rejected"` with a `code` and `message`, and changes nothing. Some refusals also give `details` (a `reason`, or the credits required and available). Explain the reason in plain words.
+A refusal returns `status: "rejected"` with a `code` and `message`, and changes nothing (if your host only shows a generic structured error on `isError: true`, read the tool's text content for the exact LongStories `code` and `message`). Some refusals also give `details` (a `reason`, or the credits required and available). Explain the reason in plain words.
 
 - `VIDEO_GENERATION_NEEDS_PLAN`: new videos require a paid LongStories plan. Say so, and offer the plans of `read_purchase_options` (the page https://longstories.ai/pricing compares them). Start `subscribe_to_plan` only for a plan that the user chose. Never work around it by creating single Cards.
 - `insufficient_credits` or `BIZ_INSUFFICIENT_CREDITS`: not enough credits. State the required and available credits if returned. Then read `read_purchase_options` and offer the credit packs that cover the gap, each with its price. After the user chooses a pack, call `buy_credit_pack_now` (falling back to `buy_credit_pack` if it answers `card_not_charged`, `connection_cannot_charge_card`, or `over_card_limit`).
